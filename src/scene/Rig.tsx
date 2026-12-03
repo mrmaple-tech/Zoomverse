@@ -27,6 +27,7 @@ export function zoom(dLog: number) {
 export function Rig() {
   const gl = useThree((s) => s.gl);
   const camera = useThree((s) => s.camera);
+  const getR3f = useThree((s) => s.get);
 
   useEffect(() => {
     // The canvas container, not the canvas: 3D labels sit on top of the canvas, and a wheel or pinch
@@ -39,7 +40,14 @@ export function Rig() {
       const px = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY;
       zoom(px * (e.ctrlKey ? 0.01 : 0.0012)); // ctrlKey = trackpad pinch
     };
-    const down = (e: PointerEvent) => pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    // While two fingers are down only pinch-zoom: no orbit, no leftover spin, and the finger
+    // left behind when the other lifts doesn't swing the view sideways.
+    const controls = () => getR3f().controls as unknown as { enableRotate: boolean; _sphericalDelta?: { set(...a: number[]): void } } | null;
+    const down = (e: PointerEvent) => {
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      const c = controls();
+      if (pts.size > 1 && c) { c.enableRotate = false; c._sphericalDelta?.set(0, 0, 0); }
+    };
     const move = (e: PointerEvent) => {
       if (!pts.has(e.pointerId)) return;
       pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -49,11 +57,16 @@ export function Rig() {
       if (last) zoom((MOBILE ? -4 : -2) * Math.log10(d / last)); // phones: a 10× pinch spans 4 decades
       last = d;
     };
-    const up = (e: PointerEvent) => { pts.delete(e.pointerId); last = 0; };
+    const up = (e: PointerEvent) => {
+      pts.delete(e.pointerId);
+      last = 0;
+      const c = controls();
+      if (!pts.size && c) c.enableRotate = true;
+    };
     const key = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement).closest('input, select, textarea')) return;
-      if (e.key === '+' || e.key === '=') zoom(-0.25);
-      if (e.key === '-' || e.key === '_') zoom(0.25);
+      if (e.key === '+' || e.key === '=' || e.key === 'ArrowUp') zoom(-0.25);
+      if (e.key === '-' || e.key === '_' || e.key === 'ArrowDown') zoom(0.25);
     };
     const ac = new AbortController(), signal = ac.signal;
     el.addEventListener('wheel', wheel, { passive: false, signal });
@@ -63,7 +76,7 @@ export function Rig() {
     window.addEventListener('pointercancel', up, { signal });
     window.addEventListener('keydown', key, { signal });
     return () => ac.abort();
-  }, [gl]);
+  }, [gl, getR3f]);
 
   useFrame((_, rawDt) => {
     const dt = Math.min(rawDt, 0.1);
