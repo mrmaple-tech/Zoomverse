@@ -8,6 +8,7 @@ import { useStore, nextSimTime } from '../store.ts';
 import { get } from '../catalog.ts';
 import { MAX_LOGD, MIN_LOGD } from '../data/layers.ts';
 import { K } from './Space.tsx';
+import { MOBILE } from '../lib/device.ts';
 
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -17,7 +18,7 @@ const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
 // Outward direction of the Earth-orbiting focus last frame, so the camera can co-rotate with it.
 const radial = new Vector3(), prevRadial = new Vector3(), turn = new Quaternion();
 
-function zoom(dLog: number) {
+export function zoom(dLog: number) {
   const s = useStore.getState();
   if (s.flight) s.set({ flight: null, targetLogD: s.logD });
   s.set({ targetLogD: s.targetLogD + dLog });
@@ -45,7 +46,7 @@ export function Rig() {
       if (pts.size !== 2) return;
       const [a, b] = [...pts.values()];
       const d = Math.hypot(a.x - b.x, a.y - b.y);
-      if (last) zoom(-2 * Math.log10(d / last));
+      if (last) zoom((MOBILE ? -4 : -2) * Math.log10(d / last)); // phones: a 10× pinch spans 4 decades
       last = d;
     };
     const up = (e: PointerEvent) => { pts.delete(e.pointerId); last = 0; };

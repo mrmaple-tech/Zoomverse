@@ -303,6 +303,7 @@ button { cursor: pointer; background: none; border: 0; padding: 0; }
 
 /* ---------- Phones and tablets (touch only: desktop windows of any size keep the layout above) ---------- */
 .filters-scale { display: none; }
+.zoom-btns { display: none; }
 @media (hover: none) and (pointer: coarse) and (max-width: 760px) {
   :root { --nav-h: 96px; }
   /* search gets the whole second row beside Settings; Readable / True scale moves into Settings */
@@ -318,6 +319,9 @@ button { cursor: pointer; background: none; border: 0; padding: 0; }
   .timebar .moments { flex: 1 1 0; width: 0; min-width: 0; font-size: 13px; padding-right: 26px; }
   .rail { bottom: 140px; }
   .scalebar { bottom: 190px; }
+  .zoom-btns { display: flex; flex-direction: column; position: fixed; z-index: 20; right: var(--gap); bottom: 190px; border-radius: var(--pill); overflow: hidden; }
+  .zoom-btns button { width: 48px; height: 48px; font-size: 26px; line-height: 1; color: var(--text); }
+  .zoom-btns button + button { border-top: 1px solid var(--hairline); }
   .caption { bottom: 180px; }
   /* the info card is a bottom sheet over the time bar, so its buttons are always reachable */
   .card { z-index: 55; bottom: max(var(--gap), env(safe-area-inset-bottom)); max-height: 58vh; padding: 22px 20px 18px; }

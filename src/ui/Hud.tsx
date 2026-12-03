@@ -8,6 +8,7 @@ import { startTour } from './Caption.tsx';
 import { TOURS } from '../data/tour.ts';
 import { EVENTS } from '../data/events.ts';
 import { startEvent } from '../scene/Events.tsx';
+import { zoom } from '../scene/Rig.tsx';
 import { Legal, showLegal } from './Legal.tsx';
 import { SATELLITES } from '../data/satellites.ts';
 
@@ -162,6 +163,15 @@ function LayerNav() {
   );
 }
 
+function ZoomButtons() {
+  return (
+    <div className="zoom-btns glass" role="group" aria-label="Zoom">
+      <button aria-label="Zoom in" onClick={() => zoom(-1)}>+</button>
+      <button aria-label="Zoom out" onClick={() => zoom(1)}>−</button>
+    </div>
+  );
+}
+
 function ScaleToggle() {
   const readable = useStore((s) => s.readable);
   const set = useStore((s) => s.set);
@@ -236,6 +246,7 @@ export function Hud() {
       <LayerNav />
       <Following />
       <ScaleBar />
+      <ZoomButtons />
       <Legal />
     </>
   );
