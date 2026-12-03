@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 
-const UPDATED = 'November 17, 2026';
+const UPDATED = 'December 3, 2026';
 
 const PAGES = {
   privacy: {
     title: 'Privacy Policy',
     body: (
       <>
-        <p>Zoomverse has no accounts, no ads and no analytics. We don't collect, sell or share personal information.</p>
+        <p>Zoomverse is operated by RushWorks. It has no accounts, no ads and no analytics. We don't collect, sell or share personal information.</p>
         <h3>What stays on your device</h3>
         <p>If you set a home location, it's saved in your browser's local storage so passes and the sky view work next time. It never leaves your device; clear your site data to remove it.</p>
         <h3>Third-party requests</h3>
@@ -15,7 +15,7 @@ const PAGES = {
         <h3>Children</h3>
         <p>Zoomverse is safe for all ages because it collects nothing from anyone.</p>
         <h3>Contact</h3>
-        <p>Questions about privacy? Email <a href="mailto:support@marketrush.org">support@marketrush.org</a>.</p>
+        <p>Questions about privacy? Email <a href="mailto:support@rushworks.org">support@rushworks.org</a>.</p>
       </>
     ),
   },
@@ -23,7 +23,7 @@ const PAGES = {
     title: 'Terms of Service',
     body: (
       <>
-        <p>By using Zoomverse you agree to these terms.</p>
+        <p>Zoomverse is operated by RushWorks (“we”). By using Zoomverse you agree to these terms.</p>
         <h3>Use</h3>
         <p>Zoomverse is free for personal and educational use. Don't try to disrupt the site or misuse its data sources.</p>
         <h3>Accuracy</h3>
@@ -33,7 +33,7 @@ const PAGES = {
         <h3>Governing law</h3>
         <p>These terms are governed by the laws of the State of Texas, USA.</p>
         <h3>Contact</h3>
-        <p>Email <a href="mailto:support@marketrush.org">support@marketrush.org</a>.</p>
+        <p>Email <a href="mailto:support@rushworks.org">support@rushworks.org</a>.</p>
         <h3>Changes</h3>
         <p>We may update these terms; the date below shows the latest version.</p>
       </>
