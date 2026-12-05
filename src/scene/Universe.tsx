@@ -12,6 +12,7 @@ import { MOBILE } from '../lib/device.ts';
 import { K, Space } from './Space.tsx';
 import { Label } from './Label.tsx';
 import { BlackHoles } from './BlackHole.tsx';
+import { SmallBodiesLayer } from '../layers/SmallBodiesLayer.tsx';
 import { Events } from './Events.tsx';
 import { EarthMoonLayer } from '../layers/EarthMoonLayer.tsx';
 import { InnerSolarLayer } from '../layers/InnerSolarLayer.tsx';
@@ -138,7 +139,7 @@ export function Universe() {
         <Suspense fallback={null}><EarthMoonLayer />{far && <Precompile />}</Suspense>
         <InnerSolarLayer />
         {/* Pluto's orbit line alone costs ~60 ms of astronomy-engine integration; not visible from Earth anyway */}
-        {far && <><OuterSolarLayer /><HeliosphereLayer /></>}
+        {far && <><OuterSolarLayer /><SmallBodiesLayer /><HeliosphereLayer /></>}
         <YouAreHere />
       </Space>
       {far && (

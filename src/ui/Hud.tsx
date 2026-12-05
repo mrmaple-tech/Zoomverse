@@ -3,7 +3,7 @@ import { useStore, visit } from '../store.ts';
 import { CATALOG, byId } from '../catalog.ts';
 import { LAYERS, layerAt } from '../data/layers.ts';
 import { scaleBar } from '../lib/scale.ts';
-import { Search as SearchIcon } from './icons.tsx';
+import { Dice, Search as SearchIcon } from './icons.tsx';
 import { startTour } from './Caption.tsx';
 import { TOURS } from '../data/tour.ts';
 import { EVENTS } from '../data/events.ts';
@@ -11,6 +11,7 @@ import { startEvent } from '../scene/Events.tsx';
 import { zoom } from '../scene/Rig.tsx';
 import { Legal, showLegal } from './Legal.tsx';
 import { SATELLITES } from '../data/satellites.ts';
+import { FAMOUS_STARS } from '../data/stars.ts';
 
 const SAT_LABEL = Object.fromEntries(SATELLITES.map((s) => [s.id, s.label]));
 
@@ -205,6 +206,18 @@ function Filters() {
   );
 }
 
+// anything worth a trip: satellites are left out (they'd mostly land you beside Earth), and of the
+// thousand nearby stars only the famous ones and those with planets
+const HOSTS = new Set(CATALOG.map((o) => o.host));
+const SURPRISES = CATALOG.filter((o) => !o.earthOrbit && o.id !== 'earth' && (!o.id.startsWith('star-') || o.name in FAMOUS_STARS || HOSTS.has(o.id))).map((o) => o.id);
+function surprise() {
+  const cur = useStore.getState().focusId;
+  let id;
+  do id = SURPRISES[Math.floor(Math.random() * SURPRISES.length)]; while (id === cur);
+  useStore.getState().set({ tour: null, panel: null });
+  visit(id);
+}
+
 function Links() {
   const set = useStore((s) => s.set);
   return (
@@ -212,6 +225,7 @@ function Links() {
       <Tours />
       <button onClick={() => set({ panel: 'sky', tour: null })}>Sky</button>
       <button onClick={() => set({ panel: 'sizes', tour: null })}>Sizes</button>
+      <button className="surprise" aria-label="Surprise me: fly somewhere random" title="Surprise me" onClick={surprise}><Dice /></button>
     </nav>
   );
 }

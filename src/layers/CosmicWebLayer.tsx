@@ -1,8 +1,8 @@
 import { useMemo } from 'react';
-import { COSMIC_WEB as W, OBSERVABLE_UNIVERSE as OU, STRUCTURES } from '../data/deepSky.ts';
+import { CMB, COSMIC_WEB as W, OBSERVABLE_UNIVERSE as OU, STRUCTURES } from '../data/deepSky.ts';
 import { LAYERS } from '../data/layers.ts';
 import { galDir } from '../lib/coords.ts';
-import { shellMaterial } from '../scene/materials.ts';
+import { cmbMaterial, shellMaterial } from '../scene/materials.ts';
 import { Label } from '../scene/Label.tsx';
 import { Fader } from '../scene/Space.tsx';
 import { PointCloud } from '../scene/PointCloud.tsx';
@@ -17,6 +17,7 @@ const FAR: CloudStep[] = [{ gen: 'web', opts: { seed: 6, nodes: W.farNodes, rMin
 export function CosmicWebLayer() {
   const near = useCloud(NEAR), far = useCloud(FAR);
   const edge = useMemo(() => shellMaterial('#c08bff', 0.35), []);
+  const cmb = useMemo(cmbMaterial, []);
   return (
     <Fader window={LAYER.fade}>
       {/* World-sized points: distant ones drop to faint single pixels instead of overdrawing the screen. */}
@@ -26,6 +27,8 @@ export function CosmicWebLayer() {
         <Label key={s.id} id={s.id} text={s.name} window={s.distMpc > 150 ? [24.3, 24.8, 26, 26.6] : s.distMpc < 50 ? [23.4, 23.8, 24.8, 25.15] : [23.6, 24.0, 25.4, 26]} position={galDir(s.l, s.b).multiplyScalar(s.distMpc).toArray()} />
       ))}
       <Fader window={EDGE_FADE}>
+        <mesh scale={CMB.radiusMpc} material={cmb}><sphereGeometry args={[1, 96, 48]} /></mesh>
+        <Label id={CMB.id} text="Cosmic microwave background" variant="faint" window={EDGE_FADE} position={galDir(210, -40).multiplyScalar(CMB.radiusMpc).toArray()} />
         <mesh scale={OU.radiusMpc} material={edge}><sphereGeometry args={[1, 64, 32]} /></mesh>
         <Label id={OU.id} text="Edge of the observable universe" variant="faint" window={EDGE_FADE} position={galDir(30, 50).multiplyScalar(OU.radiusMpc).toArray()} />
       </Fader>

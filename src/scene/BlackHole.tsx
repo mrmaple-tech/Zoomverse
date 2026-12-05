@@ -18,7 +18,7 @@ import { MAX_STEPS, STEP } from '../lib/geodesic.ts';
 import { starColor } from '../lib/stars.ts';
 import { useStore } from '../store.ts';
 import { Label } from './Label.tsx';
-import { pointsMaterial, pxRatio, starSurface } from './materials.ts';
+import { pointsMaterial, pxRatio, rippleMaterial, starSurface } from './materials.ts';
 import { Glow } from './Glow.tsx';
 import { MOBILE } from '../lib/device.ts';
 import { cloud } from './PointCloud.tsx';
@@ -270,7 +270,7 @@ const SUN_R = 6.957e8, AU_M = 1.495978707e11;
 /** One ray-traced black hole. Costly (it re-renders the scene behind it), so others mount only while visited. */
 export function BlackHole({ id, rs: RS, info, crowd }: Props) {
   const mesh = useRef<Mesh>(null!), stars = useRef<Points>(null!), jets = useRef<Group>(null!);
-  const star = useRef<Group>(null!), stream = useRef<Points>(null!);
+  const star = useRef<Group>(null!), stream = useRef<Points>(null!), ripple = useRef<Mesh>(null!);
   const disk = info ? info.disk : 1, comp = info?.companion;
   const g = useMemo(() => {
     // drawn like every other shader here; the tone mapping lines make it match drei's <Stars> when it is re-photographed below
@@ -290,11 +290,12 @@ export function BlackHole({ id, rs: RS, info, crowd }: Props) {
       starColor: look?.glow ?? '#fff',
       streamGeo: comp?.stream ? streamGeometry() : null,
       streamMat: comp?.stream ? streamMaterial(mat.uniforms.uTime) : null,
+      rippleMat: info?.waves ? rippleMaterial(mat.uniforms.uTime) : null,
     };
   }, []);
   useEffect(() => () => {
     g.shot.dispose(); g.cube.dispose(); g.mat.dispose(); g.skyMat.dispose(); g.skyGeo?.dispose();
-    g.jetGeo?.dispose(); g.jetMat?.dispose(); g.counterMat?.dispose(); g.starMat?.dispose(); g.streamGeo?.dispose(); g.streamMat?.dispose();
+    g.jetGeo?.dispose(); g.jetMat?.dispose(); g.counterMat?.dispose(); g.starMat?.dispose(); g.streamGeo?.dispose(); g.streamMat?.dispose(); g.rippleMat?.dispose();
   }, [g]);
 
   useFrame(({ gl, scene, camera }, dt) => {
@@ -308,6 +309,7 @@ export function BlackHole({ id, rs: RS, info, crowd }: Props) {
     if (s.playing && !reducedMotion) u.uTime.value += Math.min(dt, 0.1);
 
     if (jets.current) { jets.current.position.copy(g.center); jets.current.scale.setScalar(rs); }
+    if (ripple.current) { ripple.current.position.copy(g.center); ripple.current.scale.setScalar(rs * 400); }
     if (comp && star.current) {
       // the companion on its orbit (in the disk's plane, which its gas feeds), moving with simulation time
       const th = (2 * Math.PI * s.simTime) / (comp.periodDays * 864e5), d = comp.distAU * AU_M * k;
@@ -380,6 +382,7 @@ export function BlackHole({ id, rs: RS, info, crowd }: Props) {
         </group>
       )}
       {/* placed in the shader, so three.js can't know its bounds: never cull it */}
+      {g.rippleMat && <mesh ref={ripple} material={g.rippleMat} rotation-x={-Math.PI / 2}><planeGeometry args={[2, 2]} /></mesh>}
       {g.streamGeo && <points ref={stream} geometry={g.streamGeo} material={g.streamMat!} frustumCulled={false} />}
       <mesh ref={mesh} material={g.mat} visible={false} renderOrder={10}>
         <icosahedronGeometry args={[1, 3]} />

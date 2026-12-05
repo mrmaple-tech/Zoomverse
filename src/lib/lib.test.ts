@@ -1,7 +1,7 @@
 // Run: npm test
 import assert from 'node:assert/strict';
 import { HelioVector, Body } from 'astronomy-engine';
-import { eqjToScene, earthBasis, fade, AU, LY, MPC } from './coords.ts';
+import { eqjToScene, earthBasis, fade, keplerOrbit, AU, LY, MPC } from './coords.ts';
 import { scaleBar, lightTime, niceFloor } from './scale.ts';
 import { Vector3 } from 'three';
 import { deflection } from './geodesic.ts';
@@ -71,3 +71,8 @@ console.log('ok');
   for (let i = 0; i < 20000; i++) best = Math.min(best, s(i / 20000).distanceTo(p));
   assert.ok(best < 0.3, `Pluto ellipse misses by ${best.toFixed(3)} AU`);
 }
+
+// Halley's comet: 0.586 AU from the Sun at perihelion (Feb 1986), ~35 AU at aphelion (Dec 2023).
+const halley = keplerOrbit([17.834, 0.96714, 162.26, 58.42, 169.75], Date.parse('1986-02-09'));
+assert.ok(Math.abs(halley(Date.parse('1986-02-09')).length() - 0.586) < 0.01);
+assert.ok(Math.abs(halley(Date.parse('2023-12-09')).length() - 35.1) < 0.3);

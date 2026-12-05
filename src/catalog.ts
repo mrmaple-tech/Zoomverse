@@ -1,16 +1,16 @@
 // Every clickable/searchable object, with a live position in world meters.
-import { HelioVector } from 'astronomy-engine';
+import { HelioVector, JupiterMoons, type JupiterMoonsInfo } from 'astronomy-engine';
 import { Vector3 } from 'three';
-import { AU, KPC, MPC, PC, eqjToScene, galDir, galToScene, radecDir } from './lib/coords.ts';
+import { AU, KPC, MPC, PC, eqjToScene, galDir, galToScene, keplerOrbit, radecDir } from './lib/coords.ts';
 import { formatSize } from './lib/scale.ts';
 import { starRadiusSun, starTemp } from './lib/stars.ts';
 import { LAYERS } from './data/layers.ts';
-import { BODIES, HELIO_OBJECTS, PROBES, SUN } from './data/solarSystem.ts';
+import { BODIES, HELIO_OBJECTS, JWST, MOONS, ORBITERS, PROBES, SATURN_POLE, SUN } from './data/solarSystem.ts';
 import { SATELLITES } from './data/satellites.ts';
 import { satOffset } from './lib/satellites.ts';
 import { FAMOUS_STARS, STARS } from './data/stars.ts';
 import { EXOMOONS, EXOPLANETS, HOST_RADIUS, exoOffset, exoType, moonOffset } from './data/exoplanets.ts';
-import { BLACK_HOLES, GALAXIES, LOCAL_GROUP_CENTER as LGC, MILKY_WAY, NEBULAE, NORMA, OBSERVABLE_UNIVERSE, SGR_A, STRUCTURES, SUPERCLUSTERS, horizonM, superclusterLayout } from './data/deepSky.ts';
+import { BLACK_HOLES, CMB, GALAXIES, LOCAL_GROUP_CENTER as LGC, MILKY_WAY, NEBULAE, NORMA, OBSERVABLE_UNIVERSE, SGR_A, STRUCTURES, SUPERCLUSTERS, horizonM, superclusterLayout } from './data/deepSky.ts';
 
 export interface CatalogObject {
   id: string;
@@ -48,6 +48,16 @@ function helio(o: (typeof BODIES)[number], t: Date) {
   return v;
 }
 
+let jovian: { t: number; m: JupiterMoonsInfo } | undefined;
+const jupiterMoon = (id: string, t: Date) => {
+  if (jovian?.t !== t.getTime()) jovian = { t: t.getTime(), m: JupiterMoons(t) };
+  const v = jovian.m[id as 'io'];
+  return eqjToScene(v.x, v.y, v.z).multiplyScalar(AU);
+};
+// Saturn's equator (its ring plane), for moons drawn on circular orbits there
+const SAT_POLE = radecDir(SATURN_POLE.ra, SATURN_POLE.dec);
+const SAT_U = new Vector3().crossVectors(SAT_POLE, new Vector3(0, 1, 0)).normalize(), SAT_V = new Vector3().crossVectors(SAT_POLE, SAT_U);
+
 const solid = (radiusKm: number, view: number) => ({
   radiusM: radiusKm * 1e3,
   size: formatSize(radiusKm * 1e3),
@@ -78,11 +88,40 @@ export const CATALOG: CatalogObject[] = [
       return off ? earth.clone().add(off) : earth;
     },
   })),
+  ...MOONS.map((m) => {
+    const v = new Vector3();
+    return {
+      ...m, ...solid(m.radiusKm, 4.5),
+      pos: (t: Date) => {
+        if (m.planet === 'jupiter') return v.copy(jupiterMoon(m.id, t)).add(get('jupiter').pos(t));
+        // ponytail: circular orbit with an arbitrary starting point; astronomy-engine has no Saturn moons
+        const th = (2 * Math.PI * t.getTime()) / (m.periodDays! * 864e5), r = m.aKm! * 1e3;
+        return v.copy(SAT_U).multiplyScalar(Math.cos(th) * r).addScaledVector(SAT_V, Math.sin(th) * r).add(get('saturn').pos(t));
+      },
+    };
+  }),
+  ...ORBITERS.map((o) => {
+    const at = keplerOrbit(o.elements, Date.parse(o.perihelion)), v = new Vector3();
+    const craft = o.type === 'Spacecraft';
+    return {
+      ...o, ...solid(o.radiusKm, 4.5),
+      // a comet is framed with its coma and tail; a spacecraft like a satellite
+      ...(o.tail ? { viewLogD: 10.6 } : craft ? { size: 'about 3 m across', viewLogD: 7, minLogD: 5.3 } : {}),
+      pos: (t: Date) => v.copy(at(t.getTime())).multiplyScalar(AU),
+    };
+  }),
+  (() => {
+    const v = new Vector3();
+    return {
+      ...JWST, live: true, viewLogD: 7, minLogD: 5.3,
+      pos: (t: Date) => { const e = get('earth').pos(t); return v.copy(e).multiplyScalar(1 + (JWST.distKm * 1e3) / e.length()); },
+    };
+  })(),
   ...PROBES.map((p) => {
     const dir = radecDir(p.ra, p.dec);
     const epoch = Date.parse(p.epoch);
     return {
-      id: p.id, name: p.name, type: 'Interstellar spacecraft', fact: p.fact, size: 'about 3.7 m dish', live: true,
+      id: p.id, name: p.name, type: p.type ?? 'Interstellar spacecraft', fact: p.fact, size: p.size ?? 'about 3.7 m dish', live: true,
       viewLogD: 14.0, minLogD: shown(4),
       pos: (t: Date) => dir.clone().multiplyScalar((p.distAU + (p.auPerYear * (t.getTime() - epoch)) / 3.15576e10) * AU),
     };
@@ -175,6 +214,7 @@ export const CATALOG: CatalogObject[] = [
     const dir = galDir(NORMA.l, NORMA.b), p = dir.clone().multiplyScalar(NORMA.distMpc * MPC);
     return { ...NORMA, size: formatSize((NORMA.sizeMpc * MPC) / 2), viewLogD: Math.log10(NORMA.sizeMpc * MPC * 1.1), minLogD: Math.log10(0.3 * MPC), viewDir: dir.negate(), pos: () => p };
   })(),
+  { ...CMB, size: formatSize(CMB.radiusMpc * MPC), viewLogD: 26.85, minLogD: shown(8), pos: () => ORIGIN },
   { ...OBSERVABLE_UNIVERSE, size: formatSize(OBSERVABLE_UNIVERSE.radiusMpc * MPC), viewLogD: 26.85, minLogD: shown(8), pos: () => ORIGIN },
 ];
 

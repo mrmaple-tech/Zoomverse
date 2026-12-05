@@ -73,3 +73,14 @@ export function keplerSampler([a, e, i, node, peri]: [number, number, number, nu
       sw * sI * x + cw * sI * y);
   };
 }
+
+/** Position (AU, scene frame) at time t (ms) on a fixed Kepler orbit, given its perihelion date (ms). */
+export function keplerOrbit(el: [number, number, number, number, number], perihelionMs: number) {
+  const s = keplerSampler(el), e = el[1], P = 365.25 * 864e5 * el[0] ** 1.5;
+  return (t: number) => {
+    const M = 2 * Math.PI * ((((t - perihelionMs) / P) % 1) + 1) % (2 * Math.PI);
+    let E = e > 0.8 ? Math.PI : M;
+    for (let k = 0; k < 50; k++) E -= (E - e * Math.sin(E) - M) / (1 - e * Math.cos(E));
+    return s(E / (2 * Math.PI));
+  };
+}

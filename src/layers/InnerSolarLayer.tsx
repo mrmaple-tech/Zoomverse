@@ -1,6 +1,6 @@
 import { useMemo, useRef, type ReactNode } from 'react';
 import { useFrame } from '@react-three/fiber';
-import type { Group } from 'three';
+import { Quaternion, Vector3, type Group, type Mesh } from 'three';
 import { AU, keplerSampler } from '../lib/coords.ts';
 import { simDate, useStore } from '../store.ts';
 import { swallowedTo } from '../scene/Events.tsx';
@@ -14,16 +14,23 @@ import { Glow } from '../scene/Glow.tsx';
 import { atmosphereMaterial, planetMaterial, sunMaterial } from '../scene/materials.ts';
 
 const LAYER = LAYERS[1];
+const UP = new Vector3(0, 1, 0), spin = new Quaternion();
 
-export function Planet({ b, children }: { b: SolarBody; children?: ReactNode }) {
+/** A procedurally textured sphere: planets, moons and asteroids. `tilt` turns its poles (Saturn's, to match its rings). */
+export function Planet({ b, children, tilt, minFrac }: { b: Pick<SolarBody, 'id' | 'look' | 'radiusKm' | 'fade'>; children?: ReactNode; tilt?: Quaternion; minFrac?: number }) {
   const material = useMemo(() => planetMaterial(b.look!, b.radiusKm % 17), [b]);
   const halo = useMemo(() => (b.look!.rim > 0.2 ? atmosphereMaterial(b.look!.colors[1], 1.04) : null), [b]);
   // gone once the red-giant Sun (time-lapse) has swelled past its orbit
   const ref = useRef<Group>(null!);
   useFrame(() => { ref.current.visible = swallowedTo() < get(b.id).pos(simDate()).length() / AU; });
+  const hours = b.look?.spinHours;
+  const turn = (tilt || hours) && ((m: Mesh) => {
+    m.quaternion.copy(tilt ?? spin.identity());
+    if (hours) m.quaternion.multiply(spin.setFromAxisAngle(UP, (2 * Math.PI * useStore.getState().simTime) / (hours * 36e5)));
+  });
   return (
     <group ref={ref}>
-      <Body id={b.id} window={b.fade}>
+      <Body id={b.id} window={b.fade} minFrac={minFrac} onFrame={turn || undefined}>
         <primitive object={material} attach="material" />
         {halo && <mesh scale={1.04} material={halo} geometry={SPHERE} />}
         {children}

@@ -342,6 +342,8 @@ export interface BlackHoleInfo {
   sky?: 'globular';
   /** Marked out to this zoom (log10 m) when not set by a host galaxy. */
   markTo?: number;
+  /** Just formed in a merger: gravitational waves ripple out from it. */
+  waves?: boolean;
   fact: string;
 }
 export const BLACK_HOLES: BlackHoleInfo[] = [
@@ -399,6 +401,14 @@ export const BLACK_HOLES: BlackHoleInfo[] = [
   { id: 'maxi-j1820', name: 'MAXI J1820+070', type: 'Stellar black hole', solarMasses: 8.5, ra: 18.3394, dec: 7.1853, distPc: 2960, disk: 1, temp: 24000, rOut: 10, jet: 0.6,
     companion: { name: 'MAXI J1820+070\'s companion (orange dwarf)', radiusSun: 1.1, distAU: 0.032, periodDays: 0.685, tempK: 4500, stream: true },
     fact: 'An 8.5-Sun black hole that flared in 2018 into one of the brightest X-ray sources in the sky, shooting out jets at most of the speed of light. A small star circles it every 16.5 hours.' },
+  // Gravitational-wave sources, drawn as the merged black hole with its waves spreading out. LIGO pins most of
+  // them only to a wide patch of sky, so GW150914 and GW190521 sit at a likely spot inside theirs.
+  { id: 'gw150914', name: 'GW150914', type: 'Black-hole merger (gravitational waves)', solarMasses: 62, ra: 7.6, dec: -70, distPc: 4.4e8, disk: 0, waves: true, markTo: 25,
+    fact: 'The first gravitational waves ever detected, on 14 September 2015: two black holes of 36 and 29 Suns spiraled together 1.3 billion years ago, turning 3 Suns\' worth of mass into ripples in space itself. Its place in the southern sky is only roughly known.' },
+  { id: 'gw170817', name: 'GW170817', type: 'Neutron-star merger (gravitational waves)', solarMasses: 2.7, ra: 13.1634, dec: -23.3815, distPc: 4.0e7, disk: 0.6, temp: 30000, rOut: 8, jet: 0.5, waves: true, markTo: 24,
+    fact: 'Two neutron stars collided in the galaxy NGC 4993, 130 million light-years away. Telescopes caught the blast too: a gamma-ray burst 1.7 seconds after the waves, then a kilonova that forged gold and platinum. The remnant is probably a black hole.' },
+  { id: 'gw190521', name: 'GW190521', type: 'Black-hole merger (gravitational waves)', solarMasses: 142, ra: 12.8283, dec: 34.8247, distPc: 2.9e9, disk: 0, waves: true, markTo: 25.6,
+    fact: 'The heaviest merger seen so far when it was found in 2019: black holes of 85 and 66 Suns made one of 142, the first clear intermediate-mass black hole. Shown at a quasar that flared weeks later, a possible match.' },
 ];
 export const horizonM = (solarMasses: number) => solarMasses * 2953;
 
@@ -411,6 +421,11 @@ export const OBSERVABLE_UNIVERSE = {
   id: 'observable-universe', name: 'Edge of the observable universe', type: 'Cosmological horizon',
   radiusMpc: 14_250,
   fact: 'Light from here left 13.8 billion years ago, but space has stretched so the edge is now ~46 billion light-years away.',
+};
+
+export const CMB = {
+  id: 'cmb', name: 'Cosmic microwave background', type: 'Oldest light in the universe', radiusMpc: 13_870,
+  fact: 'The afterglow of the Big Bang, released 380,000 years after it when the universe cooled enough to turn transparent. It now glows at just 2.7 degrees above absolute zero; its tiny hot and cold spots (shown hugely exaggerated) seeded every galaxy.',
 };
 
 export const COSMIC_WEB = { nearRadiusMpc: 600, nearNodes: 380, farNodes: 550 };

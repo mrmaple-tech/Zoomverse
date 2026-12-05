@@ -161,17 +161,18 @@ const SPHERE_VERT = /* glsl */ `
 
 
 /** Procedural planet: gas-giant bands or a mottled rocky surface, lit by the real Sun position. */
-export const planetMaterial = ({ colors, bands, turb, rim }: Look, seed: number, light: { value: Vector3 } = sunWorld) =>
+export const planetMaterial = ({ colors, bands, turb, rim, spot, hex }: Look, seed: number, light: { value: Vector3 } = sunWorld) =>
   new ShaderMaterial({
     transparent: true,
     uniforms: {
       c1: { value: new Color(colors[0]) }, c2: { value: new Color(colors[1]) }, c3: { value: new Color(colors[2]) },
       bands: { value: bands }, turb: { value: turb }, rim: { value: rim }, seed: { value: seed },
+      spot: { value: spot ? 1 : 0 }, hex: { value: hex ? 1 : 0 },
       sunPos: light, uOpacity: { value: 1 },
     },
     vertexShader: SPHERE_VERT,
     fragmentShader: /* glsl */ `
-      uniform vec3 c1, c2, c3, sunPos; uniform float bands, turb, rim, seed, uOpacity;
+      uniform vec3 c1, c2, c3, sunPos; uniform float bands, turb, rim, seed, spot, hex, uOpacity;
       varying vec3 vP; varying vec3 vN; varying vec3 vW;
       ${NOISE}
       void main() {
@@ -191,6 +192,23 @@ export const planetMaterial = ({ colors, bands, turb, rim }: Look, seed: number,
         }
         vec3 col = mix(c1, c2, t);
         col = mix(col, c3, smoothstep(0.6, 0.78, fbm(p * 5.0 + 7.0 + w * 2.0)) * 0.7);
+        vec3 q = normalize(vP);
+        if (spot > 0.0) {
+          // Great Red Spot: 22°S, about 16,000 × 11,000 km, a swirl inside a pale collar
+          float la = asin(q.y), lo = atan(q.z, q.x);
+          vec2 d = vec2(lo * cos(la) / 0.117, (la + 0.384) / 0.079) + w.xy * 0.25;
+          float r = length(d), sw = fbm(vec3(d.x * cos(r * 3.0) - d.y * sin(r * 3.0), d.x * sin(r * 3.0) + d.y * cos(r * 3.0), seed) * 2.5);
+          col = mix(col, c2 * 1.05, smoothstep(1.45, 1.1, r) * 0.55);
+          col = mix(col, mix(vec3(0.62, 0.17, 0.08), vec3(0.85, 0.38, 0.22), sw), smoothstep(1.05, 0.7, r));
+        }
+        if (hex > 0.0 && q.y > 0.0) {
+          // Saturn's north-polar hexagon: a six-sided jet stream at 78°N around a dark central vortex
+          float sec = mod(atan(q.z, q.x) + 0.3 + w.z * 0.15, 1.0472) - 0.5236;
+          float rr = length(q.xz), rh = rr * cos(sec) / 0.19;
+          col = mix(col, vec3(0.42, 0.52, 0.56), (1.0 - smoothstep(0.92, 1.0, rh)) * 0.5);
+          col *= 1.0 - 0.45 * smoothstep(0.06, 0.0, abs(rh - 1.0));
+          col *= 1.0 - 0.6 * smoothstep(0.035, 0.0, rr);
+        }
         col *= 0.92 + 0.16 * fbm(p * 32.0); // fine grain up close
         vec3 N = normalize(vN), L = normalize(sunPos - vW), V = normalize(cameraPosition - vW);
         float l = dot(N, L);
@@ -231,7 +249,7 @@ export const sunMaterial = (dark: [number, number, number] = [1, 0.42, 0.08], li
       }`,
   });
 
-/** Saturn's rings: radial ringlets and the Cassini division (radii in planet radii). */
+/** Saturn's rings: ringlets, the C, B and A rings, the Cassini division, the Encke gap and the F ring (radii in planet radii). */
 export const ringMaterial = () =>
   new ShaderMaterial({
     transparent: true,
@@ -248,12 +266,18 @@ export const ringMaterial = () =>
       uniform float uOpacity; varying float vR;
       ${NOISE}
       void main() {
-        float a = smoothstep(1.24, 1.32, vR) * (1.0 - smoothstep(2.2, 2.27, vR));
-        a *= 1.0 - 0.92 * smoothstep(1.98, 2.0, vR) * (1.0 - smoothstep(2.04, 2.06, vR)); // Cassini division
-        a *= 1.0 - 0.6 * (1.0 - smoothstep(1.3, 1.52, vR));                              // faint C ring
+        // radii in Saturn equatorial radii: C ring, B ring, Cassini division, A ring with the Encke gap, thin F ring
+        float band = smoothstep(1.235, 1.245, vR) * (1.0 - smoothstep(2.266, 2.272, vR));
+        float C = 1.0 - smoothstep(1.522, 1.532, vR);
+        float B = smoothstep(1.522, 1.532, vR) * (1.0 - smoothstep(1.946, 1.954, vR));
+        float cas = smoothstep(1.946, 1.954, vR) * (1.0 - smoothstep(2.022, 2.03, vR));
+        float A = max(0.0, 1.0 - C - B - cas);
+        float a = band * (0.28 * C + B + 0.07 * cas + 0.68 * A);
+        a *= 1.0 - 0.9 * smoothstep(2.209, 2.213, vR) * (1.0 - smoothstep(2.219, 2.223, vR));
+        a += 0.55 * smoothstep(2.321, 2.325, vR) * (1.0 - smoothstep(2.327, 2.331, vR));
         float ringlets = noise(vec3(vR * 90.0, 0.0, 0.0)) * 0.5 + noise(vec3(vR * 23.0, 1.0, 0.0)) * 0.5;
-        a *= 0.45 + 0.55 * ringlets;
-        vec3 col = mix(vec3(0.62, 0.53, 0.40), vec3(0.93, 0.85, 0.70), ringlets);
+        a *= 0.5 + 0.5 * ringlets;
+        vec3 col = mix(vec3(0.5, 0.46, 0.4), vec3(0.95, 0.86, 0.7), clamp(B + 0.6 * A + 0.3 * ringlets, 0.0, 1.0));
         gl_FragColor = vec4(col, a * 0.85 * uOpacity);
       }`,
   });
@@ -290,3 +314,76 @@ export function starSurface(tempK: number, radiusSun: number, color: (t: number)
     glow: `#${new Color(...light).getHexString()}`,
   };
 }
+
+/**
+ * A comet's tail: a ribbon along the object's +Y (nucleus at the origin) that turns about its axis to face
+ * the camera and fans out with distance. Geometry: a plane spanning x in [-1, 1], y in [0, 1]; the object's
+ * Y scale sets the length and its X scale the width.
+ */
+export const tailMaterial = (color: string) =>
+  new ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    side: DoubleSide,
+    blending: AdditiveBlending,
+    uniforms: { uColor: { value: new Color(color) }, uOpacity: { value: 1 } },
+    vertexShader: /* glsl */ `
+      varying vec2 vP;
+      void main() {
+        vP = position.xy;
+        vec3 o = modelMatrix[3].xyz, axis = (modelMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
+        vec3 side = normalize(cross(axis, cameraPosition - o)) * length(modelMatrix[0].xyz);
+        vec3 w = o + axis * position.y + side * position.x * (0.12 + position.y);
+        gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0);
+      }`,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uColor; uniform float uOpacity; varying vec2 vP;
+      void main() {
+        float a = pow(1.0 - vP.y, 1.6) * exp(-vP.x * vP.x * 5.0) * smoothstep(0.0, 0.03, vP.y);
+        gl_FragColor = vec4(uColor, a * 0.55 * uOpacity);
+      }`,
+  });
+
+/** Gravitational waves from a merger: a two-armed spiral of ripples rushing outward in the orbital plane (XY). */
+export const rippleMaterial = (time: { value: number }) =>
+  new ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    side: DoubleSide,
+    blending: AdditiveBlending,
+    uniforms: { uTime: time, uOpacity: { value: 1 } },
+    vertexShader: /* glsl */ `
+      varying vec2 vP;
+      void main() { vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: /* glsl */ `
+      uniform float uTime, uOpacity; varying vec2 vP;
+      void main() {
+        float r = length(vP), ph = 2.0 * atan(vP.y, vP.x) + r * 60.0 - uTime * 4.0;
+        float a = pow(0.5 + 0.5 * cos(ph), 3.0) * smoothstep(1.0, 0.3, r) * smoothstep(0.015, 0.05, r);
+        gl_FragColor = vec4(0.62, 0.78, 1.0, a * 0.5 * uOpacity);
+      }`,
+  });
+
+/**
+ * The cosmic microwave background as a shell: hot and cold spots on several scales, in the
+ * blue-to-red palette of the Planck maps (the real fluctuations are only 1 part in 100,000).
+ */
+export const cmbMaterial = () =>
+  new ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    side: BackSide, // the far wall: seen from inside it is the sky, from outside the far half of the ball
+    uniforms: { uOpacity: { value: 1 } },
+    vertexShader: SPHERE_VERT,
+    fragmentShader: /* glsl */ `
+      uniform float uOpacity; varying vec3 vP; varying vec3 vN; varying vec3 vW;
+      ${NOISE}
+      void main() {
+        vec3 q = normalize(vP);
+        float n = fbm(q * 7.0) * 0.55 + fbm(q * 23.0 + 4.0) * 0.45;
+        float t = clamp((n - 0.47) * 3.2 + 0.5, 0.0, 1.0);
+        vec3 col = t < 0.5 ? mix(vec3(0.02, 0.1, 0.55), vec3(0.95, 0.92, 0.82), t * 2.0) : mix(vec3(0.95, 0.92, 0.82), vec3(0.85, 0.22, 0.04), t * 2.0 - 1.0);
+        float f = clamp(1.0 - abs(dot(normalize(vN), normalize(cameraPosition - vW))), 0.0, 1.0);
+        gl_FragColor = vec4(col * 0.7, (0.05 + 0.3 * abs(t - 0.5) * 2.0 + 0.2 * f) * uOpacity);
+      }`,
+  });

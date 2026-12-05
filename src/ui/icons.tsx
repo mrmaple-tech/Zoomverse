@@ -10,3 +10,4 @@ export const Reverse = () => <I d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5" />;
 export const Close = () => <I d="M18 6 6 18M6 6l12 12" />;
 export const Target = () => <I d="M12 2v4M12 18v4M2 12h4M18 12h4M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z" />;
 export const Search = () => <I d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-4.3-4.3" />;
+export const Dice = () => <I d="M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM8 8h.01M16 8h.01M12 12h.01M8 16h.01M16 16h.01" />;
