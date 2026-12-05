@@ -149,7 +149,9 @@ const NOISE = /* glsl */ `
     return mix(mix(mix(hash(i), hash(i + vec3(1, 0, 0)), f.x), mix(hash(i + vec3(0, 1, 0)), hash(i + vec3(1, 1, 0)), f.x), f.y),
                mix(mix(hash(i + vec3(0, 0, 1)), hash(i + vec3(1, 0, 1)), f.x), mix(hash(i + vec3(0, 1, 1)), hash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
   }
-  float fbm(vec3 p) { float a = 0.5, s = 0.0; for (int i = 0; i < 6; i++) { s += a * noise(p); p *= 2.03; a *= 0.5; } return s; }`;
+  float fbm(vec3 p) { float a = 0.5, s = 0.0; for (int i = 0; i < 6; i++) { s += a * noise(p); p *= 2.03; a *= 0.5; } return s; }
+  // for smooth, large-scale fields (domain warps) where octaves 5–6 add nothing visible
+  float fbm4(vec3 p) { float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a * noise(p); p *= 2.03; a *= 0.5; } return s / 0.9375 * 0.984; }`;
 
 const SPHERE_VERT = /* glsl */ `
   varying vec3 vP; varying vec3 vN; varying vec3 vW;
@@ -178,7 +180,7 @@ export const planetMaterial = ({ colors, bands, turb, rim, spot, hex }: Look, se
       void main() {
         vec3 p = vP + seed;
         // domain warp: swirls, storms and eroded terrain instead of flat blotches
-        vec3 w = vec3(fbm(p * 2.0), fbm(p * 2.0 + 5.2), fbm(p * 2.0 + 9.7)) - 0.5;
+        vec3 w = vec3(fbm4(p * 2.0), fbm4(p * 2.0 + 5.2), fbm4(p * 2.0 + 9.7)) - 0.5;
         float n = fbm(p * 3.0 + w * 1.5);
         float t;
         if (bands > 0.0) {
@@ -193,10 +195,10 @@ export const planetMaterial = ({ colors, bands, turb, rim, spot, hex }: Look, se
         vec3 col = mix(c1, c2, t);
         col = mix(col, c3, smoothstep(0.6, 0.78, fbm(p * 5.0 + 7.0 + w * 2.0)) * 0.7);
         vec3 q = normalize(vP);
-        if (spot > 0.0) {
-          // Great Red Spot: 22°S, about 16,000 × 11,000 km, a swirl inside a pale collar
-          float la = asin(q.y), lo = atan(q.z, q.x);
-          vec2 d = vec2(lo * cos(la) / 0.117, (la + 0.384) / 0.079) + w.xy * 0.25;
+        // Great Red Spot: 22°S, about 16,000 × 11,000 km, a swirl inside a pale collar (the noise only runs near it)
+        float la = asin(q.y), lo = atan(q.z, q.x);
+        vec2 d = vec2(lo * cos(la) / 0.117, (la + 0.384) / 0.079) + w.xy * 0.25;
+        if (spot > 0.0 && dot(d, d) < 2.3) {
           float r = length(d), sw = fbm(vec3(d.x * cos(r * 3.0) - d.y * sin(r * 3.0), d.x * sin(r * 3.0) + d.y * cos(r * 3.0), seed) * 2.5);
           col = mix(col, c2 * 1.05, smoothstep(1.45, 1.1, r) * 0.55);
           col = mix(col, mix(vec3(0.62, 0.17, 0.08), vec3(0.85, 0.38, 0.22), sw), smoothstep(1.05, 0.7, r));
@@ -209,7 +211,7 @@ export const planetMaterial = ({ colors, bands, turb, rim, spot, hex }: Look, se
           col *= 1.0 - 0.45 * smoothstep(0.06, 0.0, abs(rh - 1.0));
           col *= 1.0 - 0.6 * smoothstep(0.035, 0.0, rr);
         }
-        col *= 0.92 + 0.16 * fbm(p * 32.0); // fine grain up close
+        col *= 0.92 + 0.16 * (noise(p * 32.0) * 0.67 + noise(p * 65.0) * 0.33); // fine grain up close
         vec3 N = normalize(vN), L = normalize(sunPos - vW), V = normalize(cameraPosition - vW);
         float l = dot(N, L);
         float fr = pow(clamp(1.0 - dot(N, V), 0.0, 1.0), 3.0);

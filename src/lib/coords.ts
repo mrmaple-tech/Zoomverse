@@ -77,10 +77,18 @@ export function keplerSampler([a, e, i, node, peri]: [number, number, number, nu
 /** Position (AU, scene frame) at time t (ms) on a fixed Kepler orbit, given its perihelion date (ms). */
 export function keplerOrbit(el: [number, number, number, number, number], perihelionMs: number) {
   const s = keplerSampler(el), e = el[1], P = 365.25 * 864e5 * el[0] ** 1.5;
+  // the body, its label and a comet's tail all ask for the same instant each frame
+  let lastT = NaN, last = s(0);
   return (t: number) => {
+    if (t === lastT) return last;
     const M = 2 * Math.PI * ((((t - perihelionMs) / P) % 1) + 1) % (2 * Math.PI);
     let E = e > 0.8 ? Math.PI : M;
-    for (let k = 0; k < 50; k++) E -= (E - e * Math.sin(E) - M) / (1 - e * Math.cos(E));
-    return s(E / (2 * Math.PI));
+    for (let k = 0; k < 50; k++) {
+      const d = (E - e * Math.sin(E) - M) / (1 - e * Math.cos(E));
+      E -= d;
+      if (Math.abs(d) < 1e-12) break;
+    }
+    lastT = t;
+    return (last = s(E / (2 * Math.PI)));
   };
 }

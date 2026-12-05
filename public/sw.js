@@ -5,6 +5,12 @@ const CACHE = 'zoomverse-v1';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 
+// Each deploy brings new hashed files; keep only the newest few deploys' worth (keys come back oldest first).
+async function prune(cache) {
+  const old = (await cache.keys()).filter((k) => k.url.includes('/assets/'));
+  await Promise.all(old.slice(0, Math.max(0, old.length - 30)).map((k) => cache.delete(k)));
+}
+
 self.addEventListener('fetch', (e) => {
   const { request } = e;
   const url = new URL(request.url);
@@ -14,7 +20,10 @@ self.addEventListener('fetch', (e) => {
   e.respondWith(caches.open(CACHE).then(async (cache) => {
     const hit = await cache.match(request);
     // textures aren't hashed: serve the cached copy, refresh it in the background
-    const fresh = fetch(request).then((res) => { if (res.ok) cache.put(request, res.clone()); return res; });
+    const fresh = fetch(request).then((res) => {
+      if (res.ok) e.waitUntil(cache.put(request, res.clone()).then(() => immutable && prune(cache)));
+      return res;
+    });
     if (hit) { if (texture) e.waitUntil(fresh.catch(() => {})); return hit; }
     return fresh;
   }));
