@@ -372,3 +372,5 @@ button { cursor: pointer; background: none; border: 0; padding: 0; }
 .legal-date { margin-top: 20px !important; font-size: 12px; }
 .filters-menu .privacy { margin-top: 6px; padding-top: 8px; border-top: 1px solid var(--hairline); text-align: left; font-size: 14px; color: var(--blue); min-height: 32px; }
 .legal a { color: var(--blue); }
+.nav-links .surprise, .nav-links .home-earth { display: grid; place-items: center; padding: 0 10px; }
+@media (max-width: 760px) { .nav-links .surprise, .nav-links .home-earth { padding: 0 6px; } }

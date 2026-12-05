@@ -7,7 +7,7 @@ import { swallowedTo } from '../scene/Events.tsx';
 import { get } from '../catalog.ts';
 import { BODIES, SUN, type SolarBody } from '../data/solarSystem.ts';
 import { LAYERS } from '../data/layers.ts';
-import { Body, SPHERE } from '../scene/Body.tsx';
+import { Body, SPHERE, lumpyGeometry } from '../scene/Body.tsx';
 import { Orbit, planetSampler } from '../scene/Orbit.tsx';
 import { Fader } from '../scene/Space.tsx';
 import { Glow } from '../scene/Glow.tsx';
@@ -19,6 +19,7 @@ const UP = new Vector3(0, 1, 0), spin = new Quaternion();
 /** A procedurally textured sphere: planets, moons and asteroids. `tilt` turns its poles (Saturn's, to match its rings). */
 export function Planet({ b, children, tilt, minFrac }: { b: Pick<SolarBody, 'id' | 'look' | 'radiusKm' | 'fade'>; children?: ReactNode; tilt?: Quaternion; minFrac?: number }) {
   const material = useMemo(() => planetMaterial(b.look!, b.radiusKm % 17), [b]);
+  const shape = useMemo(() => b.look!.shape && lumpyGeometry(Math.round(b.radiusKm * 1000), b.look!.shape), [b]);
   const halo = useMemo(() => (b.look!.rim > 0.2 ? atmosphereMaterial(b.look!.colors[1], 1.04) : null), [b]);
   // gone once the red-giant Sun (time-lapse) has swelled past its orbit
   const ref = useRef<Group>(null!);
@@ -30,7 +31,7 @@ export function Planet({ b, children, tilt, minFrac }: { b: Pick<SolarBody, 'id'
   });
   return (
     <group ref={ref}>
-      <Body id={b.id} window={b.fade} minFrac={minFrac} onFrame={turn || undefined}>
+      <Body id={b.id} window={b.fade} minFrac={minFrac} geometry={shape || undefined} onFrame={turn || undefined}>
         <primitive object={material} attach="material" />
         {halo && <mesh scale={1.04} material={halo} geometry={SPHERE} />}
         {children}

@@ -3,7 +3,7 @@ import { useStore, visit } from '../store.ts';
 import { CATALOG, byId } from '../catalog.ts';
 import { LAYERS, layerAt } from '../data/layers.ts';
 import { scaleBar } from '../lib/scale.ts';
-import { Dice, Search as SearchIcon } from './icons.tsx';
+import { Dice, Globe, Search as SearchIcon } from './icons.tsx';
 import { startTour } from './Caption.tsx';
 import { TOURS } from '../data/tour.ts';
 import { EVENTS } from '../data/events.ts';
@@ -226,6 +226,7 @@ function Links() {
       <button onClick={() => set({ panel: 'sky', tour: null })}>Sky</button>
       <button onClick={() => set({ panel: 'sizes', tour: null })}>Sizes</button>
       <button className="surprise" aria-label="Surprise me: fly somewhere random" title="Surprise me" onClick={surprise}><Dice /></button>
+      <button className="home-earth" aria-label="Back to Earth" title="Back to Earth" onClick={() => { set({ tour: null, panel: null, selected: null }); useStore.getState().jumpToLayer(0); }}><Globe /></button>
     </nav>
   );
 }

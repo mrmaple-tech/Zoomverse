@@ -153,6 +153,22 @@ const NOISE = /* glsl */ `
   // for smooth, large-scale fields (domain warps) where octaves 5–6 add nothing visible
   float fbm4(vec3 p) { float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a * noise(p); p *= 2.03; a *= 0.5; } return s / 0.9375 * 0.984; }`;
 
+
+/** Saturn's ring opacity at radius r (equatorial radii): C, B and A rings, Cassini division, Encke gap, F ring. */
+const RING = /* glsl */ `
+  float ringDensity(float r) {
+    float band = smoothstep(1.235, 1.245, r) * (1.0 - smoothstep(2.266, 2.272, r));
+    float C = 1.0 - smoothstep(1.522, 1.532, r);
+    float B = smoothstep(1.522, 1.532, r) * (1.0 - smoothstep(1.946, 1.954, r));
+    float cas = smoothstep(1.946, 1.954, r) * (1.0 - smoothstep(2.022, 2.03, r));
+    float A = max(0.0, 1.0 - C - B - cas);
+    float a = band * (0.18 * C + B + 0.07 * cas + 0.68 * A);
+    a *= 1.0 - 0.9 * smoothstep(2.209, 2.213, r) * (1.0 - smoothstep(2.219, 2.223, r));
+    a += 0.55 * smoothstep(2.321, 2.325, r) * (1.0 - smoothstep(2.327, 2.331, r));
+    float ringlets = noise(vec3(r * 90.0, 0.0, 0.0)) * 0.5 + noise(vec3(r * 23.0, 1.0, 0.0)) * 0.5;
+    return a * (0.5 + 0.5 * ringlets);
+  }`;
+
 const SPHERE_VERT = /* glsl */ `
   varying vec3 vP; varying vec3 vN; varying vec3 vW;
   void main() {
@@ -163,20 +179,29 @@ const SPHERE_VERT = /* glsl */ `
 
 
 /** Procedural planet: gas-giant bands or a mottled rocky surface, lit by the real Sun position. */
-export const planetMaterial = ({ colors, bands, turb, rim, spot, hex }: Look, seed: number, light: { value: Vector3 } = sunWorld) =>
+export const planetMaterial = ({ colors, bands, turb, rim, spot, hex, rings }: Look, seed: number, light: { value: Vector3 } = sunWorld) =>
   new ShaderMaterial({
     transparent: true,
     uniforms: {
       c1: { value: new Color(colors[0]) }, c2: { value: new Color(colors[1]) }, c3: { value: new Color(colors[2]) },
       bands: { value: bands }, turb: { value: turb }, rim: { value: rim }, seed: { value: seed },
-      spot: { value: spot ? 1 : 0 }, hex: { value: hex ? 1 : 0 },
+      spot: { value: spot ? 1 : 0 }, hex: { value: hex ? 1 : 0 }, ringShadow: { value: rings ? 1 : 0 },
       sunPos: light, uOpacity: { value: 1 },
     },
-    vertexShader: SPHERE_VERT,
+    vertexShader: /* glsl */ `
+      uniform vec3 sunPos;
+      varying vec3 vP; varying vec3 vN; varying vec3 vW; varying vec3 vL;
+      void main() {
+        vP = position; vN = normalize(mat3(modelMatrix) * normal);
+        vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz;
+        vL = transpose(mat3(modelMatrix)) * (sunPos - w.xyz); // toward the Sun, in the body's own frame
+        gl_Position = projectionMatrix * viewMatrix * w;
+      }`,
     fragmentShader: /* glsl */ `
-      uniform vec3 c1, c2, c3, sunPos; uniform float bands, turb, rim, seed, spot, hex, uOpacity;
-      varying vec3 vP; varying vec3 vN; varying vec3 vW;
+      uniform vec3 c1, c2, c3, sunPos; uniform float bands, turb, rim, seed, spot, hex, ringShadow, uOpacity;
+      varying vec3 vP; varying vec3 vN; varying vec3 vW; varying vec3 vL;
       ${NOISE}
+      ${RING}
       void main() {
         vec3 p = vP + seed;
         // domain warp: swirls, storms and eroded terrain instead of flat blotches
@@ -207,15 +232,22 @@ export const planetMaterial = ({ colors, bands, turb, rim, spot, hex }: Look, se
           // Saturn's north-polar hexagon: a six-sided jet stream at 78°N around a dark central vortex
           float sec = mod(atan(q.z, q.x) + 0.3 + w.z * 0.15, 1.0472) - 0.5236;
           float rr = length(q.xz), rh = rr * cos(sec) / 0.19;
-          col = mix(col, vec3(0.42, 0.52, 0.56), (1.0 - smoothstep(0.92, 1.0, rh)) * 0.5);
-          col *= 1.0 - 0.45 * smoothstep(0.06, 0.0, abs(rh - 1.0));
-          col *= 1.0 - 0.6 * smoothstep(0.035, 0.0, rr);
+          float inside = 1.0 - smoothstep(0.8, 1.02, rh);
+          col = mix(col, col * vec3(0.78, 0.86, 0.9) * (0.9 + 0.2 * fbm(p * 12.0)), inside * 0.6);
+          col *= 1.0 - 0.3 * smoothstep(0.08, 0.0, abs(rh - 1.0));   // the jet stream itself
+          col *= 1.0 - 0.45 * smoothstep(0.05, 0.0, rr);                // polar vortex
         }
         col *= 0.92 + 0.16 * (noise(p * 32.0) * 0.67 + noise(p * 65.0) * 0.33); // fine grain up close
         vec3 N = normalize(vN), L = normalize(sunPos - vW), V = normalize(cameraPosition - vW);
         float l = dot(N, L);
         float fr = pow(clamp(1.0 - dot(N, V), 0.0, 1.0), 3.0);
-        col = col * (smoothstep(-0.05, 0.25, l) * max(l, 0.0) * 1.2 + 0.012) + mix(c2, vec3(0.6, 0.8, 1.0), 0.4) * rim * fr * smoothstep(-0.25, 0.5, l);
+        // gas giants darken toward the limb: you look through more haze at a slant
+        if (bands > 0.0) col *= 0.55 + 0.45 * pow(clamp(dot(N, V), 0.0, 1.0), 0.4);
+        // the rings' shadow: follow the sunlight back from this point to the ring plane
+        float sh = 1.0;
+        vec3 Ll = normalize(vL);
+        if (ringShadow > 0.0 && vP.y * Ll.y < 0.0) sh = 1.0 - 0.85 * ringDensity(length((vP - Ll * (vP.y / Ll.y)).xz));
+        col = col * (smoothstep(-0.05, 0.25, l) * max(l, 0.0) * 1.2 * sh + 0.012) + mix(c2, vec3(0.6, 0.8, 1.0), 0.4) * rim * fr * smoothstep(-0.25, 0.5, l);
         gl_FragColor = vec4(col, uOpacity);
       }`,
   });
@@ -252,34 +284,38 @@ export const sunMaterial = (dark: [number, number, number] = [1, 0.42, 0.08], li
   });
 
 /** Saturn's rings: ringlets, the C, B and A rings, the Cassini division, the Encke gap and the F ring (radii in planet radii). */
-export const ringMaterial = () =>
+export const ringMaterial = (light: { value: Vector3 } = sunWorld) =>
   new ShaderMaterial({
     transparent: true,
     depthWrite: false,
     side: DoubleSide,
-    uniforms: { uOpacity: { value: 1 } },
+    uniforms: { uOpacity: { value: 1 }, sunPos: light },
     vertexShader: /* glsl */ `
-      varying float vR;
+      varying float vR; varying vec3 vW; varying vec3 vC; varying vec3 vRN; varying float vRad;
       void main() {
         vR = length(position.xy);
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz;
+        vC = (modelMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;  // the planet's center
+        vRad = length(modelMatrix[0].xyz);                  // and radius
+        vRN = normalize(mat3(modelMatrix) * vec3(0.0, 0.0, 1.0));
+        gl_Position = projectionMatrix * viewMatrix * w;
       }`,
     fragmentShader: /* glsl */ `
-      uniform float uOpacity; varying float vR;
+      uniform float uOpacity; uniform vec3 sunPos; varying float vR; varying vec3 vW; varying vec3 vC; varying vec3 vRN; varying float vRad;
       ${NOISE}
+      ${RING}
       void main() {
-        // radii in Saturn equatorial radii: C ring, B ring, Cassini division, A ring with the Encke gap, thin F ring
-        float band = smoothstep(1.235, 1.245, vR) * (1.0 - smoothstep(2.266, 2.272, vR));
-        float C = 1.0 - smoothstep(1.522, 1.532, vR);
-        float B = smoothstep(1.522, 1.532, vR) * (1.0 - smoothstep(1.946, 1.954, vR));
-        float cas = smoothstep(1.946, 1.954, vR) * (1.0 - smoothstep(2.022, 2.03, vR));
-        float A = max(0.0, 1.0 - C - B - cas);
-        float a = band * (0.28 * C + B + 0.07 * cas + 0.68 * A);
-        a *= 1.0 - 0.9 * smoothstep(2.209, 2.213, vR) * (1.0 - smoothstep(2.219, 2.223, vR));
-        a += 0.55 * smoothstep(2.321, 2.325, vR) * (1.0 - smoothstep(2.327, 2.331, vR));
+        float a = ringDensity(vR);
         float ringlets = noise(vec3(vR * 90.0, 0.0, 0.0)) * 0.5 + noise(vec3(vR * 23.0, 1.0, 0.0)) * 0.5;
-        a *= 0.5 + 0.5 * ringlets;
+        float B = smoothstep(1.522, 1.532, vR) * (1.0 - smoothstep(1.946, 1.954, vR));
+        float A = smoothstep(2.022, 2.03, vR);
         vec3 col = mix(vec3(0.5, 0.46, 0.4), vec3(0.95, 0.86, 0.7), clamp(B + 0.6 * A + 0.3 * ringlets, 0.0, 1.0));
+        vec3 L = normalize(sunPos - vW), d = vW - vC, V = normalize(cameraPosition - vW);
+        // Saturn's shadow across the rings
+        float b = dot(d, L), miss = sqrt(max(dot(d, d) - b * b, 0.0));
+        col *= 1.0 - 0.92 * step(b, 0.0) * smoothstep(vRad * 1.01, vRad * 0.97, miss);
+        // from the unlit face only light filtering through shows: thin rings glow, the dense B ring goes dark
+        if (dot(vRN, L) * dot(vRN, V) < 0.0) col *= mix(0.9, 0.12, clamp(a * 1.2, 0.0, 1.0));
         gl_FragColor = vec4(col, a * 0.85 * uOpacity);
       }`,
   });

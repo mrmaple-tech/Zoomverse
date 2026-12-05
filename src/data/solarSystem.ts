@@ -13,6 +13,10 @@ export interface Look {
   /** Jupiter's Great Red Spot; Saturn's north-polar hexagon. */
   spot?: boolean;
   hex?: boolean;
+  /** Has rings that shadow it (Saturn; drawn in its equatorial plane, its local y = 0). */
+  rings?: boolean;
+  /** Irregular shape for small bodies: [lumpiness, stretch x, y, z]. */
+  shape?: [number, number, number, number];
   /** Rotation period in hours, for worlds whose features you'd see turn. */
   spinHours?: number;
 }
@@ -58,7 +62,7 @@ export const BODIES: SolarBody[] = [
     fact: 'Olympus Mons on Mars is about 2.5 times taller than Mount Everest.' },
   { id: 'jupiter', name: 'Jupiter', body: Body.Jupiter, type: 'Gas giant', radiusKm: 69_911, look: { colors: ['#a87a52', '#efe3cf', '#a8704c'], bands: 28, turb: 3, rim: 0.35, spot: true, spinHours: 9.925 }, periodDays: 4332.59, layer: 3, fade: OUTER,
     fact: 'The Great Red Spot is a storm wider than Earth that has raged for centuries.' },
-  { id: 'saturn', name: 'Saturn', body: Body.Saturn, type: 'Gas giant', radiusKm: 58_232, look: { colors: ['#b8975f', '#f1e2bb', '#9c7c48'], bands: 34, turb: 1.5, rim: 0.3, hex: true, spinHours: 10.56 }, periodDays: 10_759.22, layer: 3, fade: OUTER,
+  { id: 'saturn', name: 'Saturn', body: Body.Saturn, type: 'Gas giant', radiusKm: 58_232, look: { colors: ['#b8975f', '#f1e2bb', '#9c7c48'], bands: 34, turb: 1.5, rim: 0.3, hex: true, rings: true, spinHours: 10.56 }, periodDays: 10_759.22, layer: 3, fade: OUTER,
     fact: 'Saturn is less dense than water. Its rings are mostly only about 10 m thick.' },
   { id: 'uranus', name: 'Uranus', body: Body.Uranus, type: 'Ice giant', radiusKm: 25_362, look: { colors: ['#86cbd6', '#c3f0f2', '#78b9c6'], bands: 9, turb: 0.8, rim: 0.8 }, periodDays: 30_688.5, layer: 3, fade: OUTER,
     fact: 'Uranus rolls around the Sun on its side, tilted 98°.' },
@@ -111,20 +115,21 @@ export interface Orbiter {
 
 const ROCK: Look = { colors: ['#4a4642', '#8a847c', '#2e2b28'], bands: 0, turb: 0, rim: 0 };
 const ICE: Look = { colors: ['#2a2622', '#5a544c', '#1a1816'], bands: 0, turb: 0, rim: 0 };
+const ice = (shape: Look['shape']): Look => ({ ...ICE, shape });
 // ponytail: osculating elements drift (planets tug on them); positions are good to a few degrees for decades
 export const ORBITERS: Orbiter[] = [
-  { id: 'halley', name: "Halley's Comet", type: 'Periodic comet', radiusKm: 5.5, elements: [17.834, 0.96714, 162.26, 58.42, 169.75], perihelion: '1986-02-09', tail: 0.25, look: ICE, fade: [10.4, 11.2, 14.6, 15.4],
+  { id: 'halley', name: "Halley's Comet", type: 'Periodic comet', radiusKm: 5.5, elements: [17.834, 0.96714, 162.26, 58.42, 169.75], perihelion: '1986-02-09', tail: 0.25, look: ice([0.3, 1.5, 0.85, 0.8]), fade: [10.4, 11.2, 14.6, 15.4],
     fact: 'Seen every 75–76 years since at least 240 BC. It orbits backwards compared with the planets, and next swings past the Sun in July 2061.' },
-  { id: 'hale-bopp', name: 'Comet Hale–Bopp', type: 'Long-period comet', radiusKm: 30, elements: [186.5, 0.9951, 89.43, 282.47, 53.06], perihelion: '1997-04-01', tail: 0.7, look: ICE, fade: [10.4, 11.2, 15.4, 16.2],
+  { id: 'hale-bopp', name: 'Comet Hale–Bopp', type: 'Long-period comet', radiusKm: 30, elements: [186.5, 0.9951, 89.43, 282.47, 53.06], perihelion: '1997-04-01', tail: 0.7, look: ice([0.18, 1.15, 0.95, 0.9]), fade: [10.4, 11.2, 15.4, 16.2],
     fact: 'The Great Comet of 1997 stayed visible to the naked eye for a record 18 months. Its nucleus is about 60 km wide, and it won\'t be back until around the year 4400.' },
-  { id: '67p', name: 'Comet 67P/Churyumov–Gerasimenko', type: 'Jupiter-family comet', radiusKm: 2, elements: [3.4628, 0.6405, 7.04, 50.18, 62.98], perihelion: '2021-11-02', tail: 0.03, look: ICE, fade: [10.4, 11.2, 12.6, 13.2],
+  { id: '67p', name: 'Comet 67P/Churyumov–Gerasimenko', type: 'Jupiter-family comet', radiusKm: 2, elements: [3.4628, 0.6405, 7.04, 50.18, 62.98], perihelion: '2021-11-02', tail: 0.03, look: ice([0.35, 1.45, 1, 0.9]), fade: [10.4, 11.2, 12.6, 13.2],
     fact: 'A rubber-duck-shaped comet 4 km long. ESA\'s Rosetta orbited it for two years, and its lander Philae made the first landing on a comet in 2014.' },
   { id: 'ceres', name: 'Ceres', type: 'Dwarf planet (asteroid belt)', radiusKm: 469.7, elements: [2.7675, 0.0758, 10.593, 80.305, 153.9], perihelion: '2018-04-28', look: { colors: ['#4d4a47', '#8c8781', '#e8e6e0'], bands: 0, turb: 0, rim: 0 }, fade: [10.4, 11.2, 12.3, 12.9],
     fact: 'The largest object in the asteroid belt, holding about 40% of its mass. NASA\'s Dawn found bright salt deposits in Occator crater, left by briny water from below.' },
-  { id: 'vesta', name: 'Vesta', type: 'Asteroid', radiusKm: 262.7, elements: [2.3615, 0.0887, 7.14, 103.85, 254.58], perihelion: '2018-05-10', look: { colors: ['#6e665c', '#a9a093', '#4a433a'], bands: 0, turb: 0, rim: 0 }, fade: [10.4, 11.2, 12.3, 12.9],
+  { id: 'vesta', name: 'Vesta', type: 'Asteroid', radiusKm: 262.7, elements: [2.3615, 0.0887, 7.14, 103.85, 254.58], perihelion: '2018-05-10', look: { colors: ['#6e665c', '#a9a093', '#4a433a'], bands: 0, turb: 0, rim: 0, shape: [0.12, 1.05, 0.88, 1] }, fade: [10.4, 11.2, 12.3, 12.9],
     fact: 'The brightest asteroid, sometimes visible to the naked eye. A giant impact gouged a crater 500 km wide at its south pole; about 1 in 20 meteorites found on Earth came from Vesta.' },
   // perihelion worked back from its discovery pass by Earth in September 1999
-  { id: 'bennu', name: 'Bennu', type: 'Near-Earth asteroid', radiusKm: 0.245, elements: [1.1264, 0.2037, 6.035, 2.061, 68.28], perihelion: '1999-11-17', look: { colors: ['#2c2a28', '#55514c', '#1c1a19'], bands: 0, turb: 0, rim: 0 }, fade: [9.6, 10.4, 11.6, 12.2],
+  { id: 'bennu', name: 'Bennu', type: 'Near-Earth asteroid', radiusKm: 0.245, elements: [1.1264, 0.2037, 6.035, 2.061, 68.28], perihelion: '1999-11-17', look: { colors: ['#2c2a28', '#55514c', '#1c1a19'], bands: 0, turb: 0, rim: 0, shape: [0.07, 1, 0.9, 1] }, fade: [9.6, 10.4, 11.6, 12.2],
     fact: 'A loose pile of rubble about 500 m wide. NASA\'s OSIRIS-REx scooped up 121 g of it and dropped the sample back to Earth in 2023.' },
   // ponytail: orbit orientation approximate (in Venus's plane, aphelion where it last met Venus in Nov 2024)
   { id: 'parker-solar-probe', name: 'Parker Solar Probe', type: 'Spacecraft', radiusKm: 0.0015, elements: [0.3877, 0.8816, 3.39, 76.68, 142.7], perihelion: '2024-12-24T11:53:00Z', look: ROCK, fade: [9.6, 10.4, 11.4, 12.0],
