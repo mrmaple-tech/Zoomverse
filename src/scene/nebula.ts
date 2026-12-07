@@ -168,7 +168,7 @@ export function addRemnant(c: Cloud, { count, radius: R, seed = 1, bright = 1, s
       if (Math.hypot(x / q, y, z) > R) break;
       // brightest toward the outer shell, where the filaments pile up
       const out = smooth(0.4, 0.95, Math.hypot(x / q, y, z) / R);
-      push(x + gauss(r) * step * 0.4, y + gauss(r) * step * 0.4, z, r() < 0.12 ? [0.7, 1, 0.45] : col, (0.06 + r() * 0.1) * (0.3 + out), 1 + r() * 0.6);
+      push(x + gauss(r) * step * 0.4, y + gauss(r) * step * 0.4, z, r() < 0.12 ? [0.7, 1, 0.45] : col, (0.04 + r() * 0.06) * (0.3 + out), 1.6 + r() * 0.8);
     }
   }
   if (!shell) for (let i = 0; i < 30; i++) push(gauss(r) * R * 0.005, gauss(r) * R * 0.005, gauss(r) * R * 0.005, HOT, 1.5, i ? 1.2 : 3.5); // pulsar

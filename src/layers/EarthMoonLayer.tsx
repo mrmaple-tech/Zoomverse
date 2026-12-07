@@ -84,7 +84,7 @@ function Moon() {
   map.anisotropy = Math.min(8, maxAniso);
   return (
     <Body id="moon" window={MOON.fade} onFrame={faceEarth}>
-      <meshStandardMaterial map={map} bumpMap={map} bumpScale={4} roughness={1} />
+      <meshStandardMaterial map={map} bumpMap={map} bumpScale={0.8} roughness={1} />
     </Body>
   );
 }

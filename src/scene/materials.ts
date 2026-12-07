@@ -1,4 +1,5 @@
 import type { Look } from '../data/solarSystem.ts';
+import { MOBILE } from '../lib/device.ts';
 import { AdditiveBlending, BackSide, CanvasTexture, Color, DoubleSide, ShaderMaterial, Vector3, type Texture } from 'three';
 
 /**
@@ -28,7 +29,7 @@ export const pointsMaterial = (opacity = 1) =>
         if (uWorld > 0.0) {
           px = size * uWorld * length(modelViewMatrix[0].xyz) * projectionMatrix[1][1] * uHalfH / -mv.z;
           vFade = min(px * px, 1.0);
-          px = clamp(px, 1.0, max(4.0, size * 1.4)); // big faint points (galaxy haze) may grow past star size
+          px = clamp(px, 1.0, max(4.0, size * ${MOBILE ? '1.8' : '2.4'})); // gas and haze grow up close, so clouds stay smooth instead of breaking into dots
         }
         gl_PointSize = px * uPx;
       }`,
@@ -179,13 +180,13 @@ const SPHERE_VERT = /* glsl */ `
 
 
 /** Procedural planet: gas-giant bands or a mottled rocky surface, lit by the real Sun position. */
-export const planetMaterial = ({ colors, bands, turb, rim, spot, hex, rings }: Look, seed: number, light: { value: Vector3 } = sunWorld) =>
+export const planetMaterial = ({ colors, bands, turb, rim, spot, hex, rings, caps = 0 }: Look, seed: number, light: { value: Vector3 } = sunWorld) =>
   new ShaderMaterial({
     transparent: true,
     uniforms: {
       c1: { value: new Color(colors[0]) }, c2: { value: new Color(colors[1]) }, c3: { value: new Color(colors[2]) },
       bands: { value: bands }, turb: { value: turb }, rim: { value: rim }, seed: { value: seed },
-      spot: { value: spot ? 1 : 0 }, hex: { value: hex ? 1 : 0 }, ringShadow: { value: rings ? 1 : 0 },
+      caps: { value: caps }, spot: { value: spot ? 1 : 0 }, hex: { value: hex ? 1 : 0 }, ringShadow: { value: rings ? 1 : 0 },
       sunPos: light, uOpacity: { value: 1 },
     },
     vertexShader: /* glsl */ `
@@ -198,7 +199,7 @@ export const planetMaterial = ({ colors, bands, turb, rim, spot, hex, rings }: L
         gl_Position = projectionMatrix * viewMatrix * w;
       }`,
     fragmentShader: /* glsl */ `
-      uniform vec3 c1, c2, c3, sunPos; uniform float bands, turb, rim, seed, spot, hex, ringShadow, uOpacity;
+      uniform vec3 c1, c2, c3, sunPos; uniform float bands, turb, rim, seed, spot, hex, ringShadow, uOpacity, caps;
       varying vec3 vP; varying vec3 vN; varying vec3 vW; varying vec3 vL;
       ${NOISE}
       ${RING}
@@ -237,6 +238,8 @@ export const planetMaterial = ({ colors, bands, turb, rim, spot, hex, rings }: L
           col *= 1.0 - 0.3 * smoothstep(0.08, 0.0, abs(rh - 1.0));   // the jet stream itself
           col *= 1.0 - 0.45 * smoothstep(0.05, 0.0, rr);                // polar vortex
         }
+        // polar ice caps, with ragged edges
+        if (caps > 0.0) col = mix(col, vec3(0.93, 0.92, 0.9), smoothstep(caps, caps + 0.02, abs(q.y) + (n - 0.5) * 0.12));
         col *= 0.92 + 0.16 * (noise(p * 32.0) * 0.67 + noise(p * 65.0) * 0.33); // fine grain up close
         vec3 N = normalize(vN), L = normalize(sunPos - vW), V = normalize(cameraPosition - vW);
         float l = dot(N, L);
@@ -266,20 +269,23 @@ export const sunMaterial = (dark: [number, number, number] = [1, 0.42, 0.08], li
       uniform float uTime, uOpacity, uCells; uniform vec3 cDark, cLight; varying vec3 vP; varying vec3 vN; varying vec3 vW;
       ${NOISE}
       void main() {
-        vec3 P = vP * uCells;
-        float g = fbm(P * 7.0 + vec3(0.0, uTime * 0.04, uTime * 0.03));
-        float s = fbm(P * 2.5 - uTime * 0.01);
-        float fine = fbm(P * 28.0 + vec3(uTime * 0.08, 0.0, -uTime * 0.06)); // small granules
-        vec3 col = mix(cDark, cLight, smoothstep(0.25, 0.75, g * 0.7 + fine * 0.3));
-        col *= 0.75 + 0.5 * s;
+        vec3 P = vP * uCells, N = normalize(vN);
+        float mu = clamp(dot(N, normalize(cameraPosition - vW)), 0.0, 1.0);
+        // granules: bright cells parted by a network of dark lanes, faded out once smaller than a pixel (else they shimmer)
+        vec3 q = P * 42.0 + vec3(uTime * 0.05, 0.0, -uTime * 0.04);
+        float fw = length(fwidth(q)), cell = noise(q) * 0.67 + noise(q * 2.1 + 3.0) * 0.33;
+        float lane = pow(1.0 - abs(2.0 * cell - 1.0), 6.0) * (1.0 - smoothstep(0.35, 0.9, fw));
+        float g = fbm4(P * 9.0 + vec3(0.0, uTime * 0.03, uTime * 0.02));
+        vec3 col = mix(cDark, cLight, 0.45 + 0.5 * smoothstep(0.3, 0.7, g)) * (1.0 - 0.4 * lane);
+        col *= 0.88 + 0.24 * fbm4(P * 2.5 - uTime * 0.01); // supergranulation: a gentle mottle
         // sunspots: dark umbra with a lighter penumbra, kept to the mid-latitudes like the real ones
         float spot = fbm(P * 4.0 + 13.0 + uTime * 0.002) * smoothstep(0.55, 0.15, abs(vP.y));
-        col *= 1.0 - 0.55 * smoothstep(0.66, 0.7, spot) - 0.3 * smoothstep(0.6, 0.66, spot);
-        // bright faculae near the limb
-        col += cLight * 0.25 * smoothstep(0.62, 0.8, fine) * (1.0 - clamp(dot(normalize(vN), normalize(cameraPosition - vW)), 0.0, 1.0));
-        float mu = clamp(dot(normalize(vN), normalize(cameraPosition - vW)), 0.0, 1.0);
-        col *= 0.45 + 0.55 * pow(mu, 0.5);
-        gl_FragColor = vec4(col * 1.7, uOpacity);
+        col *= 1.0 - 0.6 * smoothstep(0.68, 0.71, spot) - 0.3 * smoothstep(0.63, 0.68, spot);
+        // bright faculae, seen near the limb
+        col += cLight * 0.3 * smoothstep(0.6, 0.75, g) * (1.0 - mu);
+        // limb darkening, dimmer and redder toward the edge (we see cooler, higher layers there)
+        col *= (0.3 + 0.7 * pow(mu, 0.55)) * mix(vec3(1.0, 0.6, 0.35), vec3(1.0), pow(mu, 0.35));
+        gl_FragColor = vec4(col * 1.5, uOpacity);
       }`,
   });
 

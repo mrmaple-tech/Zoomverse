@@ -72,12 +72,13 @@ export function addSpiral(c: Cloud, { count, radius: R, arms = 4, pitchDeg = 13,
       push(d * Math.cos(th), d * Math.sin(th), z, onArm ? mix(OLD, YOUNG, t) : mix(CORE, OLD, t), b * midplane(z), 1 + r() * 1.2);
     }
   }
-  haze(c, r, count * 0.05, () => {
-    const core = r() < 0.3;
-    const d = core ? Math.abs(gauss(r)) * R * Math.max(0.12, bulgeSize * 1.2) : R * (0.1 + 0.75 * r() ** 1.5);
-    const th = core ? r() * TAU : armAt(Math.max(d, r0), Math.floor(r() * arms)) + gauss(r) * 0.15;
+  haze(c, r, count * 0.07, () => {
+    // a third each: the bulge's glow, a smooth exponential disk of unresolved old stars filling between the arms, and the arms' glow
+    const k = r(), core = k < 0.3, disk = k > 0.65;
+    const d = core ? Math.abs(gauss(r)) * R * Math.max(0.12, bulgeSize * 1.2) : disk ? Math.min(R, (-Math.log(1 - r() * 0.98) * R) / 4.5) : R * (0.1 + 0.75 * r() ** 1.5);
+    const th = core || disk ? r() * TAU : armAt(Math.max(d, r0), Math.floor(r() * arms)) + gauss(r) * 0.15;
     const z = gauss(r) * (core ? d * 0.5 : R * 0.008);
-    return [d * Math.cos(th) + cx, d * Math.sin(th) + cy, z, core ? CORE : YOUNG, (core ? 0.07 : 0.035) * bright * (lane > 1 ? midplane(z) : 1)];
+    return [d * Math.cos(th) + cx, d * Math.sin(th) + cy, z, core ? CORE : disk ? OLD : YOUNG, (core ? 0.05 : disk ? 0.025 : 0.035) * bright * (lane > 1 ? midplane(z) : 1)];
   });
   // a small companion at the tip of the first arm (the Whirlpool's NGC 5195)
   if (companion) {

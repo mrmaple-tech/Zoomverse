@@ -13,6 +13,8 @@ export interface Look {
   /** Jupiter's Great Red Spot; Saturn's north-polar hexagon. */
   spot?: boolean;
   hex?: boolean;
+  /** Polar ice caps begin at this sine of latitude (Mars). */
+  caps?: number;
   /** Has rings that shadow it (Saturn; drawn in its equatorial plane, its local y = 0). */
   rings?: boolean;
   /** Irregular shape for small bodies: [lumpiness, stretch x, y, z]. */
@@ -58,7 +60,7 @@ export const BODIES: SolarBody[] = [
     fact: 'A day on Mercury (sunrise to sunrise) lasts two of its years.' },
   { id: 'venus', name: 'Venus', body: Body.Venus, type: 'Terrestrial planet', radiusKm: 6051.8, look: { colors: ['#c99a55', '#f3e2b8', '#b88a4a'], bands: 7, turb: 5, rim: 0.7 }, periodDays: 224.701, layer: 2, fade: INNER,
     fact: 'Venus spins backwards, so the Sun rises in the west there.' },
-  { id: 'mars', name: 'Mars', body: Body.Mars, type: 'Terrestrial planet', radiusKm: 3389.5, look: { colors: ['#8a3a1f', '#cf7a4c', '#5a2614'], bands: 0, turb: 0, rim: 0.25 }, periodDays: 686.98, layer: 2, fade: INNER,
+  { id: 'mars', name: 'Mars', body: Body.Mars, type: 'Terrestrial planet', radiusKm: 3389.5, look: { colors: ['#8a3a1f', '#cf7a4c', '#5a2614'], bands: 0, turb: 0, rim: 0.25, caps: 0.9 }, periodDays: 686.98, layer: 2, fade: INNER,
     fact: 'Olympus Mons on Mars is about 2.5 times taller than Mount Everest.' },
   { id: 'jupiter', name: 'Jupiter', body: Body.Jupiter, type: 'Gas giant', radiusKm: 69_911, look: { colors: ['#a87a52', '#efe3cf', '#a8704c'], bands: 28, turb: 3, rim: 0.35, spot: true, spinHours: 9.925 }, periodDays: 4332.59, layer: 3, fade: OUTER,
     fact: 'The Great Red Spot is a storm wider than Earth that has raged for centuries.' },

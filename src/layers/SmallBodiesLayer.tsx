@@ -64,7 +64,7 @@ export function SmallBodiesLayer() {
         </group>
       ))}
       {MOONS.map((m) => <Planet key={m.id} b={m} minFrac={0.003} />)}
-      <Body id={JWST.id} window={[8.4, 9.0, 9.9, 10.3]} minFrac={0.003}>
+      <Body id={JWST.id} window={[8.4, 9.0, 9.3, 9.7]} minFrac={0.003}>
         <meshBasicMaterial color="#e8c15a" />
       </Body>
     </>

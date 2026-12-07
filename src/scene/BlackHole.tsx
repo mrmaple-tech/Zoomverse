@@ -420,9 +420,9 @@ export function BlackHoles() {
       <Marker id={SGR_A.id} window={[12.4, 13, 21.6, 22.2]} near={12.4} />
       {BLACK_HOLES.map((h) => {
         const rs = horizonM(h.solarMasses), host = GALAXIES.find((x) => x.id === h.host);
-        // galaxy holes show while you look at their galaxy, stellar ones around the nearby-stars scale,
+        // galaxy holes show once you zoom into their galaxy's middle (from its home view they'd sit on its name), stellar ones around the nearby-stars scale,
         // TON 618 out on the cosmic web
-        const top = host ? Math.log10(host.diameterKpc * KPC * 1.5) : h.markTo ?? 18;
+        const top = host ? Math.log10(host.diameterKpc * KPC * 0.5) : h.markTo ?? 18;
         return <Marker key={h.id} id={h.id} window={[Math.log10(rs * 40), Math.log10(rs * 80), top, top + 0.5]} near={Math.log10(rs * 30)} />;
       })}
     </>
