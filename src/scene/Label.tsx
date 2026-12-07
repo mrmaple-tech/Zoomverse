@@ -35,7 +35,7 @@ export function Label({ id, text, window, position, variant, shown }: Props) {
     const obj = byId.get(id);
     if (o > 0 && obj && !obj.earthOrbit && variant !== 'here') {
       const p = obj.pos(new Date(s.simTime)), D = 10 ** s.logD;
-      if (p.distanceTo(s.focus) > 100 * D) o = 0;
+      if (p.distanceTo(s.focus) > 20 * D) o = 0;
       // right beside Earth on screen (the Moon, JWST seen from the Sun): "You are here" covers it
       else if (id !== 'earth' && s.focusId !== id && p.distanceTo(byId.get('earth')!.pos(new Date(s.simTime))) < 0.3 * D) o = 0;
     }
