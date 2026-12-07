@@ -33,7 +33,12 @@ export function Label({ id, text, window, position, variant, shown }: Props) {
     // you're looking (the planets' labels while you're at Sirius, say). "You are here" always shows, and
     // satellites (always beside Earth) skip the check: it would rerun their orbit math every frame.
     const obj = byId.get(id);
-    if (o > 0 && obj && !obj.earthOrbit && variant !== 'here' && obj.pos(new Date(s.simTime)).distanceTo(s.focus) > 100 * 10 ** s.logD) o = 0;
+    if (o > 0 && obj && !obj.earthOrbit && variant !== 'here') {
+      const p = obj.pos(new Date(s.simTime)), D = 10 ** s.logD;
+      if (p.distanceTo(s.focus) > 100 * D) o = 0;
+      // right beside Earth on screen (the Moon, JWST seen from the Sun): "You are here" covers it
+      else if (id !== 'earth' && s.focusId !== id && p.distanceTo(byId.get('earth')!.pos(new Date(s.simTime))) < 0.3 * D) o = 0;
+    }
     // a label is HTML laid over the canvas, so it must hide itself when its 3D object is hidden (a planet the red giant swallowed)
     for (let p: Object3D | null = anchor.current; p && o > 0; p = p.parent) if (!p.visible) o = 0;
     el.current.style.opacity = String(o);

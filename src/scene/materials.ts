@@ -276,7 +276,7 @@ export const sunMaterial = (dark: [number, number, number] = [1, 0.42, 0.08], li
         float fw = length(fwidth(q)), cell = noise(q) * 0.67 + noise(q * 2.1 + 3.0) * 0.33;
         float lane = pow(1.0 - abs(2.0 * cell - 1.0), 6.0) * (1.0 - smoothstep(0.35, 0.9, fw));
         float g = fbm4(P * 9.0 + vec3(0.0, uTime * 0.03, uTime * 0.02));
-        vec3 col = mix(cDark, cLight, 0.45 + 0.5 * smoothstep(0.3, 0.7, g)) * (1.0 - 0.4 * lane);
+        vec3 col = mix(cDark, cLight, 0.3 + 0.6 * smoothstep(0.3, 0.7, g)) * (1.0 - 0.4 * lane);
         col *= 0.88 + 0.24 * fbm4(P * 2.5 - uTime * 0.01); // supergranulation: a gentle mottle
         // sunspots: dark umbra with a lighter penumbra, kept to the mid-latitudes like the real ones
         float spot = fbm(P * 4.0 + 13.0 + uTime * 0.002) * smoothstep(0.55, 0.15, abs(vP.y));
@@ -285,7 +285,7 @@ export const sunMaterial = (dark: [number, number, number] = [1, 0.42, 0.08], li
         col += cLight * 0.3 * smoothstep(0.6, 0.75, g) * (1.0 - mu);
         // limb darkening, dimmer and redder toward the edge (we see cooler, higher layers there)
         col *= (0.3 + 0.7 * pow(mu, 0.55)) * mix(vec3(1.0, 0.6, 0.35), vec3(1.0), pow(mu, 0.35));
-        gl_FragColor = vec4(col * 1.5, uOpacity);
+        gl_FragColor = vec4(col * 1.2, uOpacity); // just past bloom's threshold at the center, so it glows without washing out
       }`,
   });
 

@@ -416,8 +416,8 @@ export function BlackHoles() {
     <>
       <BlackHole id={SGR_A.id} rs={SGR_A.horizonKm * 1e3} crowd="core" />
       <Visited />
-      {/* marked from the edge of the galaxy inward */}
-      <Marker id={SGR_A.id} window={[12.4, 13, 21.6, 22.2]} near={12.4} />
+      {/* marked from the inner galaxy inward (from farther out it sits on the Milky Way label) */}
+      <Marker id={SGR_A.id} window={[12.4, 13, 20.6, 21.0]} near={12.4} />
       {BLACK_HOLES.map((h) => {
         const rs = horizonM(h.solarMasses), host = GALAXIES.find((x) => x.id === h.host);
         // galaxy holes show once you zoom into their galaxy's middle (from its home view they'd sit on its name), stellar ones around the nearby-stars scale,
