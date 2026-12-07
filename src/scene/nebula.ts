@@ -79,7 +79,9 @@ export function addEmission(c: Cloud, { count, radius: R, seed = 1, bright = 1, 
     const d = Math.hypot(x, y, z) / R;
     const col = mix(mix(OIII, HA, smooth(0.08, 0.55, d)), SII, r() < 0.15 ? 0.6 : 0);
     const wisp = ridged(x / R * 2.2 + seed, y / R * 2.2, z / R * 2.2) ** 4; // turbulent filaments and sheets
-    push(x, y, z, col, (0.05 + 0.5 * wisp) * (0.6 + r() * 0.8) * Math.exp(-d * 1.1) * (1 - shade(x, y)), 2.5 + r() * 3);
+    // thinner gas further out has fewer points: draw those bigger and fainter (same light), so the edge fades smoothly instead of into specks
+    const grow = 1 + 1.5 * d;
+    push(x, y, z, col, (0.04 + 0.4 * wisp) * (0.6 + r() * 0.8) * Math.exp(-d * 1.1) * (1 - shade(x, y)) / (grow * grow), (2.5 + r() * 3) * grow);
   }
   // bright rims where starlight eats into the dust pillars, and their dim dusty bodies
   for (const p of towers) for (let i = 0; i < count * 0.02; i++) {
@@ -152,7 +154,7 @@ export function addPlanetary(c: Cloud, { count, radius: R, seed = 1, bright = 1,
 export function addRemnant(c: Cloud, { count, radius: R, seed = 1, bright = 1, shell = 0 }: { count: number; radius: number; seed?: number; bright?: number; shell?: number }) {
   const r = rng(seed), push = pusher(c, bright), q = shell ? 1 : 1.35;
   for (let i = 0; i < count * 0.3 * (1 - shell); i++)
-    push(gauss(r) * R * 0.32, gauss(r) * R * 0.24, gauss(r) * R * 0.24, [0.5, 0.62, 1], 0.12 + r() * 0.1, 3 + r() * 2.5);
+    push(gauss(r) * R * 0.32, gauss(r) * R * 0.24, gauss(r) * R * 0.24, [0.5, 0.62, 1], 0.025 + r() * 0.015, 7 + r() * 5); // big and faint: a smooth glow
   // filaments: wandering threads of gas from the inner cloud out to the edge
   const n = 450, per = Math.round((count * 0.65) / n);
   for (let f = 0; f < n; f++) {
@@ -168,7 +170,7 @@ export function addRemnant(c: Cloud, { count, radius: R, seed = 1, bright = 1, s
       if (Math.hypot(x / q, y, z) > R) break;
       // brightest toward the outer shell, where the filaments pile up
       const out = smooth(0.4, 0.95, Math.hypot(x / q, y, z) / R);
-      push(x + gauss(r) * step * 0.4, y + gauss(r) * step * 0.4, z, r() < 0.12 ? [0.7, 1, 0.45] : col, (0.04 + r() * 0.06) * (0.3 + out), 1.6 + r() * 0.8);
+      push(x + gauss(r) * step * 0.4, y + gauss(r) * step * 0.4, z, r() < 0.12 ? [0.7, 1, 0.45] : col, (0.025 + r() * 0.035) * (0.3 + out), 2.4 + r());
     }
   }
   if (!shell) for (let i = 0; i < 30; i++) push(gauss(r) * R * 0.005, gauss(r) * R * 0.005, gauss(r) * R * 0.005, HOT, 1.5, i ? 1.2 : 3.5); // pulsar
