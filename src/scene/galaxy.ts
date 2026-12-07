@@ -78,7 +78,7 @@ export function addSpiral(c: Cloud, { count, radius: R, arms = 4, pitchDeg = 13,
     const d = core ? Math.abs(gauss(r)) * R * Math.max(0.12, bulgeSize * 1.2) : disk ? Math.min(R, (-Math.log(1 - r() * 0.98) * R) / 4.5) : R * (0.1 + 0.75 * r() ** 1.5);
     const th = core || disk ? r() * TAU : armAt(Math.max(d, r0), Math.floor(r() * arms)) + gauss(r) * 0.15;
     const z = gauss(r) * (core ? d * 0.5 : R * 0.008);
-    return [d * Math.cos(th) + cx, d * Math.sin(th) + cy, z, core ? CORE : disk ? OLD : YOUNG, (core ? 0.05 : disk ? 0.04 : 0.035) * bright * (lane > 1 ? midplane(z) : 1)];
+    return [d * Math.cos(th) + cx, d * Math.sin(th) + cy, z, core ? CORE : disk ? OLD : YOUNG, (core ? 0.05 : disk ? 0.12 : 0.035) * bright * (lane > 1 ? midplane(z) : 1)];
   });
   // a small companion at the tip of the first arm (the Whirlpool's NGC 5195)
   if (companion) {

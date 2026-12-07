@@ -29,7 +29,11 @@ export const pointsMaterial = (opacity = 1) =>
         if (uWorld > 0.0) {
           px = size * uWorld * length(modelViewMatrix[0].xyz) * projectionMatrix[1][1] * uHalfH / -mv.z;
           vFade = min(px * px, 1.0);
-          px = clamp(px, 1.0, max(4.0, size * ${MOBILE ? '1.8' : '2.4'})); // gas and haze grow up close, so clouds stay smooth instead of breaking into dots
+          // up close, points keep growing (to 2.4×) so clouds stay smooth instead of breaking into dots, but past
+          // 1.4× they spread the same light more thinly: the brightness stays what it was tuned at
+          float tuned = max(4.0, size * 1.4), big = clamp(px, 1.0, max(4.0, size * ${MOBILE ? '1.8' : '2.4'}));
+          if (big > tuned) vFade *= tuned * tuned / (big * big);
+          px = big;
         }
         gl_PointSize = px * uPx;
       }`,
